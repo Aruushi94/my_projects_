@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LEGO Flower Builder</title>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Fredoka+One&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fef6f0;
+    --card: #ffffff;
+    --shadow: rgba(180, 140, 120, 0.12);
+    --accent: #ff8a9e;
+    --green: #7ecba1;
+    --text: #5a4a42;
+    --text-light: #a08a7e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    background: var(--bg);
+    font-family: 'Quicksand', sans-serif;
+    color: var(--text);
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: radial-gradient(circle, #f0ddd0 1px, transparent 1px);
+    background-size: 28px 28px;
+    opacity: 0.25;
+    pointer-events: none;
+  }
+
+  header {
+    text-align: center;
+    padding: 22px 20px 8px;
+    position: relative; z-index: 1;
+  }
+  header h1 {
+    font-family: 'Fredoka One', cursive;
+    font-size: 2rem;
+    color: var(--accent);
+    text-shadow: 2px 2px 0 #ffd16640;
+  }
+  header p { color: var(--text-light); font-size: 0.88rem; margin-top: 2px; font-weight: 500; }
+
+  .app {
+    display: flex;
+    gap: 20px;
+    max-width: 1150px;
+    margin: 12px auto 30px;
+    padding: 0 16px;
+    position: relative; z-index: 1;
+    min-height: calc(100vh - 100px);
+  }
+
+  /* LEFT: Flower select + instructions */
+  .side-panel {
+    flex: 0 0 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .panel-label {
+    font-family: 'Fredoka One', cursive;
+    font-size: 0.95rem;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .flower-btn {
+    background: var(--card);
+    border: 3px solid transparent;
+    border-radius: 16px;
+    padding: 14px 16px;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 14px;
+    box-shadow: 0 3px 14px var(--shadow);
+    transition: transform 0.18s, border-color 0.18s;
+    text-align: left;
+  }
+  .flower-btn:hover { transform: translateY(-2px); }
+  .flower-btn.active { border-color: var(--accent); }
+  .flower-btn .emoji { font-size: 1.6rem; }
+  .flower-btn .fname {
+    font-family: 'Fredoka One', cursive;
+    font-size: 0.95rem;
+  }
+  .flower-btn .fdesc {
+    font-size: 0.72rem;
+    color: var(--text-light);
+    line-height: 1.2;
+    margin-top: 1px;
+  }
+
+  .step-info {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 3px 14px var(--shadow);
+    min-height: 100px;
+  }
+  .step-info .step-title {
+    font-family: 'Fredoka One', cursive;
+    font-size: 0.9rem;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .step-info .step-desc {
+    font-size: 0.82rem;
+    color: var(--text-light);
+    line-height: 1.4;
+  }
+  .step-progress {
+    margin-top: 10px;
+    background: #f0e4da;
+    border-radius: 8px;
+    height: 10px;
+    overflow: hidden;
+  }
+  .step-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green), #a0e8bb);
+    border-radius: 8px;
+    transition: width 0.3s;
+  }
+  .step-count {
+    font-size: 0.72rem;
+    color: var(--text-light);
+    margin-top: 4px;
+    text-align: right;
+  }
+
+  .action-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .btn-primary {
+    padding: 12px;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--accent), #ff6b8a);
+    color: white;
+    font-family: 'Fredoka One', cursive;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: transform 0.12s;
+    box-shadow: 0 4px 14px rgba(255,138,158,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-2px); }
+  .btn-primary:disabled { opacity: 0.4; cursor: default; transform: none; }
+
+  .btn-secondary {
+    padding: 9px;
+    border: 2px solid #e8ddd6;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-light);
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 600;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* CENTER: Build area */
+  .build-area {
+    flex: 1;
+    background: var(--card);
+    border-radius: 22px;
+    box-shadow: 0 6px 30px var(--shadow);
+    position: relative;
+    overflow: hidden;
+    min-height: 500px;
+  }
+  .build-area::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, #fef9f4 0%, #fdf0e6 100%);
+  }
+  canvas#buildCanvas {
+    position: relative; z-index: 1;
+    width: 100%; height: 100%;
+    display: block;
+    cursor: pointer;
+  }
+
+  .build-hint {
+    position: absolute;
+    bottom: 16px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    font-size: 0.78rem;
+    color: var(--text-light);
+    background: rgba(255,255,255,0.85);
+    padding: 6px 16px;
+    border-radius: 20px;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+    transition: opacity 0.3s;
+  }
+
+  /* RIGHT: Bouquet display */
+  .bouquet-panel {
+    flex: 0 0 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .bouquet-display {
+    background: var(--card);
+    border-radius: 18px;
+    box-shadow: 0 4px 18px var(--shadow);
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    min-height: 350px;
+  }
+  .bouquet-display::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, #fef9f4, #fdf0e6);
+  }
+  canvas#bouquetCanvas {
+    position: relative; z-index: 1;
+    width: 100%; height: 100%;
+    display: block;
+  }
+  .bouquet-label {
+    position: absolute;
+    top: 12px; left: 16px; z-index: 5;
+    font-family: 'Fredoka One', cursive;
+    font-size: 0.85rem;
+    color: var(--text-light);
+  }
+
+  /* Completion modal */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(10,8,6,0.4);
+    backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.35s;
+  }
+  .modal-overlay.show { opacity: 1; pointer-events: all; }
+  .modal-box {
+    background: white;
+    border-radius: 24px;
+    padding: 36px 40px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    max-width: 360px;
+  }
+  .modal-box h2 {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.6rem;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .modal-box p {
+    color: var(--text-light);
+    font-size: 0.9rem;
+    margin-bottom: 20px;
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .app { flex-direction: column; }
+    .side-panel, .bouquet-panel { flex: none; width: 100%; }
+    .build-area { min-height: 400px; }
+    .bouquet-display { min-height: 250px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧱 LEGO Flower Builder</h1>
+  <p>Place each brick to build your flower bouquet</p>
+</header>
+
+<div class="app">
+  <!-- LEFT PANEL -->
+  <div class="side-panel">
+    <div class="panel-label">Choose flower</div>
+    <button class="flower-btn active" id="btnSunflower" onclick="chooseFlower('sunflower')">
+      <span class="emoji">🌻</span>
+      <div>
+        <div class="fname" style="color:#e6a800">Sunflower</div>
+        <div class="fdesc">Golden petals, brown center — 18 pieces</div>
+      </div>
+    </button>
+    <button class="flower-btn" id="btnRose" onclick="chooseFlower('rose')">
+      <span class="emoji">🌹</span>
+      <div>
+        <div class="fname" style="color:#e8425c">Rose</div>
+        <div class="fdesc">Layered spiral petals — 22 pieces</div>
+      </div>
+    </button>
+    <button class="flower-btn" id="btnDaisy" onclick="chooseFlower('daisy')">
+      <span class="emoji">🌼</span>
+      <div>
+        <div class="fname" style="color:#5a8ab5">Daisy</div>
+        <div class="fdesc">White petals, yellow center — 16 pieces</div>
+      </div>
+    </button>
+
+    <div class="step-info" id="stepInfo">
+      <div class="step-title" id="stepTitle">Step 1: Stem base</div>
+      <div class="step-desc" id="stepDesc">Click the highlighted area to place the first stem brick</div>
+      <div class="step-progress"><div class="step-progress-fill" id="progressFill" style="width:0%"></div></div>
+      <div class="step-count" id="stepCount">0 / 18 pieces</div>
+    </div>
+
+    <div class="action-btns">
+      <button class="btn-primary" id="addToBouquetBtn" onclick="addToBouquet()" disabled>Add to bouquet ✓</button>
+      <button class="btn-secondary" onclick="resetBuild()">Start over</button>
+    </div>
+  </div>
+
+  <!-- CENTER: BUILD AREA -->
+  <div class="build-area">
+    <canvas id="buildCanvas"></canvas>
+    <div class="build-hint" id="buildHint">Click the glowing spot to place the next brick</div>
+  </div>
+
+  <!-- RIGHT: BOUQUET -->
+  <div class="bouquet-panel">
+    <div class="panel-label">Your Bouquet</div>
+    <div class="bouquet-display">
+      <canvas id="bouquetCanvas"></canvas>
+      <div class="bouquet-label" id="bouquetLabel">0 flowers</div>
+    </div>
+    <button class="btn-secondary" onclick="clearBouquet()">Clear bouquet</button>
+  </div>
+</div>
+
+<!-- Completion Modal -->
+<div class="modal-overlay" id="completeModal">
+  <div class="modal-box">
+    <h2 id="modalTitle">🌻 Flower Complete!</h2>
+    <p id="modalDesc">Beautiful sunflower! Add it to your bouquet or build another.</p>
+    <button class="btn-primary" onclick="closeModal()" style="width:100%">Continue</button>
+  </div>
+</div>
+
+<script>
+// ===================== PIECE DEFINITIONS =====================
+// Each flower is a sequence of pieces the user places one by one.
+// Each piece: { type, x, y, w, h, color, rotation, label, category }
+// x, y are relative to center of build area (0,0 = center)
+// The user clicks near the ghost position to "snap" the piece in.
+
+function generateSunflowerPieces() {
+  const pieces = [];
+  const stemColor1 = '#5aab80', stemColor2 = '#4a9a6e';
+  const leafColor = '#6dc492', leafDark = '#4a9a6e';
+  const petalColor1 = '#ffc836', petalColor2 = '#ffb800', petalColor3 = '#ffd54f';
+  const centerColor = '#5c3d2e', centerColor2 = '#6e4b3a';
+
+  // Stem segments (bottom to top)
+  for (let i = 0; i < 6; i++) {
+    pieces.push({
+      type: 'rect', x: 0, y: 100 - i * 22, w: 14, h: 22,
+      color: i % 2 === 0 ? stemColor1 : stemColor2,
+      label: i === 0 ? 'Stem base' : 'Stem brick',
+      category: 'stem'
+    });
+  }
+
+  // Left leaf
+  pieces.push({
+    type: 'leaf', x: -24, y: 48, w: 28, h: 12,
+    color: leafColor, rotation: -0.3,
+    label: 'Left leaf', category: 'leaf'
+  });
+  // Right leaf
+  pieces.push({
+    type: 'leaf', x: 24, y: 18, w: 28, h: 12,
+    color: leafColor, rotation: 0.3,
+    label: 'Right leaf', category: 'leaf'
+  });
+
+  // Petals (12 around center)
+  const petalR = 44;
+  const colors = [petalColor1, petalColor2, petalColor3];
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 - Math.PI / 2;
+    pieces.push({
+      type: 'petal_rect', x: Math.cos(angle) * petalR, y: -38 + Math.sin(angle) * petalR,
+      w: 22, h: 12, color: colors[i % 3], rotation: angle,
+      label: 'Petal', category: 'petal'
+    });
+  }
+
+  // Center (2 pieces)
+  pieces.push({
+    type: 'circle', x: 0, y: -38, r: 18,
+    color: centerColor,
+    label: 'Center base', category: 'center'
+  });
+  pieces.push({
+    type: 'circle', x: 0, y: -38, r: 12,
+    color: centerColor2,
+    label: 'Center top', category: 'center'
+  });
+
+  return pieces;
+}
+
+function generateRosePieces() {
+  const pieces = [];
+  const stemColor1 = '#5aab80', stemColor2 = '#4a9a6e';
+  const leafColor = '#6dc492';
+
+  // Stem
+  for (let i = 0; i < 6; i++) {
+    pieces.push({
+      type: 'rect', x: 0, y: 100 - i * 22, w: 14, h: 22,
+      color: i % 2 === 0 ? stemColor1 : stemColor2,
+      label: i === 0 ? 'Stem base' : 'Stem brick',
+      category: 'stem'
+    });
+  }
+
+  // Leaves
+  pieces.push({
+    type: 'leaf', x: -24, y: 50, w: 26, h: 11,
+    color: leafColor, rotation: -0.3,
+    label: 'Left leaf', category: 'leaf'
+  });
+  pieces.push({
+    type: 'leaf', x: 24, y: 22, w: 26, h: 11,
+    color: leafColor, rotation: 0.3,
+    label: 'Right leaf', category: 'leaf'
+  });
+
+  // Rose outer petals (large, cupped)
+  const outerColors = ['#ff6b8a', '#ff5577', '#ff7a95', '#ff5577', '#ff6b8a'];
+  for (let i = 0; i < 5; i++) {
+    const angle = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    const r = 42;
+    pieces.push({
+      type: 'rose_petal_outer',
+      x: Math.cos(angle) * r,
+      y: -38 + Math.sin(angle) * r,
+      w: 28, h: 20,
+      color: outerColors[i],
+      rotation: angle + Math.PI / 2,
+      label: 'Outer petal',
+      category: 'petal'
+    });
+  }
+
+  // Rose mid petals (smaller, tighter)
+  const midColors = ['#e8425c', '#d63a52', '#e8425c', '#d63a52'];
+  for (let i = 0; i < 4; i++) {
+    const angle = (i / 4) * Math.PI * 2 - Math.PI / 4;
+    const r = 22;
+    pieces.push({
+      type: 'rose_petal_mid',
+      x: Math.cos(angle) * r,
+      y: -38 + Math.sin(angle) * r,
+      w: 20, h: 14,
+      color: midColors[i],
+      rotation: angle + Math.PI / 2,
+      label: 'Inner petal',
+      category: 'petal'
+    });
+  }
+
+  // Rose center bud (spiral)
+  pieces.push({
+    type: 'rose_bud', x: 0, y: -38, r: 14,
+    color: '#c1354a',
+    label: 'Rose bud center',
+    category: 'center'
+  });
+  pieces.push({
+    type: 'rose_bud_inner', x: 0, y: -38, r: 8,
+    color: '#a82d40',
+    label: 'Bud spiral',
+    category: 'center'
+  });
+
+  return pieces;
+}
+
+function generateDaisyPieces() {
+  const pieces = [];
+  const stemColor1 = '#5aab80', stemColor2 = '#4a9a6e';
+  const leafColor = '#6dc492';
+
+  // Stem
+  for (let i = 0; i < 5; i++) {
+    pieces.push({
+      type: 'rect', x: 0, y: 100 - i * 22, w: 14, h: 22,
+      color: i % 2 === 0 ? stemColor1 : stemColor2,
+      label: i === 0 ? 'Stem base' : 'Stem brick',
+      category: 'stem'
+    });
+  }
+
+  // Leaves
+  pieces.push({
+    type: 'leaf', x: -22, y: 44, w: 24, h: 10,
+    color: leafColor, rotation: -0.25,
+    label: 'Left leaf', category: 'leaf'
+  });
+  pieces.push({
+    type: 'leaf', x: 22, y: 20, w: 24, h: 10,
+    color: leafColor, rotation: 0.25,
+    label: 'Right leaf', category: 'leaf'
+  });
+
+  // Daisy petals - elongated white bricks
+  for (let i = 0; i < 7; i++) {
+    const angle = (i / 7) * Math.PI * 2 - Math.PI / 2;
+    const r = 38;
+    pieces.push({
+      type: 'daisy_petal',
+      x: Math.cos(angle) * r,
+      y: -32 + Math.sin(angle) * r,
+      w: 26, h: 10,
+      color: '#ffffff',
+      strokeColor: '#e0d4cc',
+      rotation: angle,
+      label: 'White petal',
+      category: 'petal'
+    });
+  }
+
+  // Yellow center
+  pieces.push({
+    type: 'circle', x: 0, y: -32, r: 16,
+    color: '#ffd54f',
+    label: 'Yellow center',
+    category: 'center'
+  });
+
+  return pieces;
+}
+
+// ===================== STATE =====================
+let currentFlowerType = 'sunflower';
+let pieces = [];
+let placedCount = 0;
+let completedFlowers = []; // { type, pieces (fully placed) }
+let buildAnimations = []; // { piece, progress, startTime }
+
+function chooseFlower(type) {
+  currentFlowerType = type;
+  document.querySelectorAll('.flower-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn' + type.charAt(0).toUpperCase() + type.slice(1)).classList.add('active');
+  resetBuild();
+}
+
+function resetBuild() {
+  if (currentFlowerType === 'sunflower') pieces = generateSunflowerPieces();
+  else if (currentFlowerType === 'rose') pieces = generateRosePieces();
+  else pieces = generateDaisyPieces();
+
+  placedCount = 0;
+  buildAnimations = [];
+  for (const p of pieces) {
+    p.placed = false;
+    p.snapAnim = 0;
+  }
+  document.getElementById('addToBouquetBtn').disabled = true;
+  updateStepUI();
+}
+
+function updateStepUI() {
+  const total = pieces.length;
+  const current = Math.min(placedCount, total - 1);
+  const pct = (placedCount / total * 100).toFixed(0);
+
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('stepCount').textContent = placedCount + ' / ' + total + ' pieces';
+
+  if (placedCount < total) {
+    const next = pieces[placedCount];
+    const stepNum = placedCount + 1;
+    let catName = next.category === 'stem' ? 'Build the stem' :
+                  next.category === 'leaf' ? 'Add leaves' :
+                  next.category === 'petal' ? 'Place petals' : 'Finish the center';
+    document.getElementById('stepTitle').textContent = 'Step ' + stepNum + ': ' + next.label;
+    document.getElementById('stepDesc').textContent = 'Click the glowing spot to place this ' + next.category + ' piece';
+    document.getElementById('buildHint').textContent = 'Click the glowing spot to place: ' + next.label;
+    document.getElementById('buildHint').style.opacity = '1';
+  } else {
+    document.getElementById('stepTitle').textContent = '✓ Complete!';
+    document.getElementById('stepDesc').textContent = 'Your ' + currentFlowerType + ' is ready. Add it to your bouquet!';
+    document.getElementById('buildHint').style.opacity = '0';
+    document.getElementById('addToBouquetBtn').disabled = false;
+
+    // Show modal
+    const names = { sunflower: '🌻 Sunflower', rose: '🌹 Rose', daisy: '🌼 Daisy' };
+    document.getElementById('modalTitle').textContent = names[currentFlowerType] + ' Complete!';
+    document.getElementById('modalDesc').textContent = 'Beautiful! Add it to your bouquet or build another one.';
+    document.getElementById('completeModal').classList.add('show');
+  }
+}
+
+function closeModal() {
+  document.getElementById('completeModal').classList.remove('show');
+}
+
+// ===================== BOUQUET =====================
+function addToBouquet() {
+  if (placedCount < pieces.length) return;
+  completedFlowers.push({ type: currentFlowerType });
+  document.getElementById('bouquetLabel').textContent = completedFlowers.length + (completedFlowers.length === 1 ? ' flower' : ' flowers');
+  resetBuild();
+}
+
+function clearBouquet() {
+  completedFlowers = [];
+  document.getElementById('bouquetLabel').textContent = '0 flowers';
+}
+
+// ===================== BUILD CANVAS =====================
+const buildCanvas = document.getElementById('buildCanvas');
+const bCtx = buildCanvas.getContext('2d');
+
+function resizeBuild() {
+  const wrap = buildCanvas.parentElement;
+  buildCanvas.width = wrap.clientWidth * 2;
+  buildCanvas.height = wrap.clientHeight * 2;
+  buildCanvas.style.width = wrap.clientWidth + 'px';
+  buildCanvas.style.height = wrap.clientHeight + 'px';
+}
+
+// Click to place next piece
+buildCanvas.addEventListener('click', (e) => {
+  if (placedCount >= pieces.length) return;
+
+  const rect = buildCanvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) / rect.width * buildCanvas.width;
+  const my = (e.clientY - rect.top) / rect.height * buildCanvas.height;
+
+  const cx = buildCanvas.width / 2;
+  const cy = buildCanvas.height / 2 + 40;
+
+  const next = pieces[placedCount];
+  const px = cx + next.x * 2.6;
+  const py = cy + next.y * 2.6;
+
+  // Check if click is near the ghost piece (generous radius)
+  const hitR = 60;
+  const d = Math.hypot(mx - px, my - py);
+
+  if (d < hitR) {
+    next.placed = true;
+    next.snapAnim = 0;
+    buildAnimations.push({ index: placedCount, startTime: performance.now() });
+    placedCount++;
+    updateStepUI();
+
+    // Click sound-like visual feedback
+    clickEffects.push({ x: px, y: py, t: 0 });
+  }
+});
+
+let clickEffects = [];
+
+// ===================== DRAWING BRICKS =====================
+function drawStuds(ctx, x, y, w, h, studR) {
+  const cols = Math.max(1, Math.round(w / (studR * 5)));
+  const rows = Math.max(1, Math.round(h / (studR * 5)));
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const sx = x + (c + 0.5) * (w / cols);
+      const sy = y + (r + 0.5) * (h / rows);
+      ctx.beginPath();
+      ctx.arc(sx, sy, studR, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+  }
+}
+
+function drawBrick(ctx, x, y, w, h, color, radius = 4) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - h / 2, w, h, radius);
+  ctx.fill();
+
+  // Shadow bottom
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y + h / 2 - 3, w, 3, [0, 0, radius, radius]);
+  ctx.fill();
+
+  // Highlight top
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - h / 2, w, 3, [radius, radius, 0, 0]);
+  ctx.fill();
+
+  // Studs
+  const studR = Math.min(w, h) * 0.1;
+  drawStuds(ctx, x - w / 2, y - h / 2, w, h, studR);
+}
+
+function drawLeafPiece(ctx, x, y, w, h, color, rotation) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rotation || 0);
+
+  // Main leaf body
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tip
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 4, 0);
+  ctx.lineTo(w / 2 + 8, -2);
+  ctx.lineTo(w / 2 + 8, 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Vein
+  ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-w / 3, 0);
+  ctx.lineTo(w / 3, 0);
+  ctx.stroke();
+
+  // Stud
+  ctx.beginPath();
+  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawRosePetalOuter(ctx, x, y, w, h, color, rotation) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rotation || 0);
+
+  // Cupped petal shape
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, h / 2);
+  ctx.quadraticCurveTo(-w / 2 - 4, -h / 2, 0, -h / 2 - 6);
+  ctx.quadraticCurveTo(w / 2 + 4, -h / 2, w / 2, h / 2);
+  ctx.quadraticCurveTo(0, h / 3, -w / 2, h / 2);
+  ctx.fill();
+
+  // Highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.beginPath();
+  ctx.ellipse(0, -h / 4, w / 3, h / 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Edge shadow
+  ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, h / 2);
+  ctx.quadraticCurveTo(-w / 2 - 4, -h / 2, 0, -h / 2 - 6);
+  ctx.quadraticCurveTo(w / 2 + 4, -h / 2, w / 2, h / 2);
+  ctx.stroke();
+
+  // Stud
+  ctx.beginPath();
+  ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawRosePetalMid(ctx, x, y, w, h, color, rotation) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rotation || 0);
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, h / 3);
+  ctx.quadraticCurveTo(-w / 2, -h / 2, 0, -h / 2 - 3);
+  ctx.quadraticCurveTo(w / 2, -h / 2, w / 2, h / 3);
+  ctx.quadraticCurveTo(0, h / 5, -w / 2, h / 3);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.1)';
+  ctx.beginPath();
+  ctx.ellipse(0, -h / 4, w / 4, h / 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 2, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawRoseBud(ctx, x, y, r, color) {
+  // Spiral bud center
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  // Spiral lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let a = 0; a < Math.PI * 4; a += 0.1) {
+    const sr = (a / (Math.PI * 4)) * r * 0.8;
+    const sx = x + Math.cos(a) * sr;
+    const sy = y + Math.sin(a) * sr;
+    if (a === 0) ctx.moveTo(sx, sy);
+    else ctx.lineTo(sx, sy);
+  }
+  ctx.stroke();
+
+  // Center stud
+  ctx.beginPath();
+  ctx.arc(x, y, 3, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.fill();
+}
+
+function drawDaisyPetal(ctx, x, y, w, h, color, strokeColor, rotation) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rotation || 0);
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -h / 2, w, h, 5);
+  ctx.fill();
+
+  if (strokeColor) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  // Highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.fillRect(-w / 2 + 1, -h / 2, w - 2, 2.5);
+
+  // Studs
+  drawStuds(ctx, -w / 2, -h / 2, w, h, 2.2);
+
+  ctx.restore();
+}
+
+function drawCirclePiece(ctx, x, y, r, color) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  // Highlight
+  ctx.beginPath();
+  ctx.arc(x, y - r * 0.15, r * 0.75, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fill();
+
+  // Studs
+  const studR = 3;
+  for (let gy = -1; gy <= 1; gy++) {
+    for (let gx = -1; gx <= 1; gx++) {
+      const sx = x + gx * r * 0.45;
+      const sy = y + gy * r * 0.45;
+      if (Math.hypot(gx * r * 0.45, gy * r * 0.45) < r * 0.7) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, studR, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function drawPiece(ctx, piece, x, y, scale, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const s = scale;
+
+  const px = x + piece.x * s;
+  const py = y + piece.y * s;
+
+  if (piece.type === 'rect') {
+    drawBrick(ctx, px, py, piece.w * s, piece.h * s, piece.color);
+  } else if (piece.type === 'leaf') {
+    drawLeafPiece(ctx, px, py, piece.w * s, piece.h * s, piece.color, piece.rotation || 0);
+  } else if (piece.type === 'petal_rect') {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(piece.rotation || 0);
+    drawBrick(ctx, 0, 0, piece.w * s, piece.h * s, piece.color, 3);
+    ctx.restore();
+  } else if (piece.type === 'rose_petal_outer') {
+    drawRosePetalOuter(ctx, px, py, piece.w * s, piece.h * s, piece.color, piece.rotation);
+  } else if (piece.type === 'rose_petal_mid') {
+    drawRosePetalMid(ctx, px, py, piece.w * s, piece.h * s, piece.color, piece.rotation);
+  } else if (piece.type === 'rose_bud') {
+    drawRoseBud(ctx, px, py, piece.r * s, piece.color);
+  } else if (piece.type === 'rose_bud_inner') {
+    drawRoseBud(ctx, px, py, piece.r * s, piece.color);
+  } else if (piece.type === 'circle') {
+    drawCirclePiece(ctx, px, py, piece.r * s, piece.color);
+  } else if (piece.type === 'daisy_petal') {
+    drawDaisyPetal(ctx, px, py, piece.w * s, piece.h * s, piece.color, piece.strokeColor, piece.rotation);
+  }
+
+  ctx.restore();
+}
+
+// ===================== GHOST / HIGHLIGHT =====================
+function drawGhost(ctx, piece, x, y, scale, time) {
+  const px = x + piece.x * scale;
+  const py = y + piece.y * scale;
+
+  // Pulsing glow ring
+  const pulse = 0.6 + Math.sin(time * 0.004) * 0.3;
+  const glowR = 32;
+
+  ctx.save();
+  const grad = ctx.createRadialGradient(px, py, 0, px, py, glowR);
+  grad.addColorStop(0, `rgba(255, 200, 100, ${0.35 * pulse})`);
+  grad.addColorStop(0.6, `rgba(255, 180, 80, ${0.12 * pulse})`);
+  grad.addColorStop(1, 'rgba(255, 180, 80, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(px, py, glowR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Ghost piece (faded outline)
+  drawPiece(ctx, piece, x, y, scale, 0.2 + pulse * 0.1);
+  ctx.restore();
+}
+
+// ===================== RENDER BUILD =====================
+let buildFrame = 0;
+
+function renderBuild() {
+  buildFrame++;
+  resizeBuild();
+
+  const w = buildCanvas.width;
+  const h = buildCanvas.height;
+  bCtx.clearRect(0, 0, w, h);
+
+  const cx = w / 2;
+  const cy = h / 2 + 40;
+  const scale = 2.6;
+  const now = performance.now();
+
+  // Draw placed pieces
+  for (let i = 0; i < placedCount && i < pieces.length; i++) {
+    const p = pieces[i];
+    // Snap animation
+    const anim = buildAnimations.find(a => a.index === i);
+    let s = scale;
+    let alpha = 1;
+    if (anim) {
+      const elapsed = now - anim.startTime;
+      const t = Math.min(elapsed / 300, 1);
+      // Bounce ease
+      const bounce = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      s = scale * (0.5 + bounce * 0.5);
+      alpha = bounce;
+    }
+    drawPiece(bCtx, p, cx, cy, s, alpha);
+  }
+
+  // Draw ghost for next piece
+  if (placedCount < pieces.length) {
+    drawGhost(bCtx, pieces[placedCount], cx, cy, scale, now);
+  }
+
+  // Click effects
+  for (let i = clickEffects.length - 1; i >= 0; i--) {
+    const ce = clickEffects[i];
+    ce.t += 0.04;
+    if (ce.t > 1) { clickEffects.splice(i, 1); continue; }
+    const r = 20 + ce.t * 30;
+    bCtx.strokeStyle = `rgba(255,200,100,${(1 - ce.t) * 0.5})`;
+    bCtx.lineWidth = 2;
+    bCtx.beginPath();
+    bCtx.arc(ce.x, ce.y, r, 0, Math.PI * 2);
+    bCtx.stroke();
+  }
+
+  requestAnimationFrame(renderBuild);
+}
+
+// ===================== BOUQUET CANVAS =====================
+const bouquetCanvas = document.getElementById('bouquetCanvas');
+const boCtx = bouquetCanvas.getContext('2d');
+
+function resizeBouquet() {
+  const wrap = bouquetCanvas.parentElement;
+  bouquetCanvas.width = wrap.clientWidth * 2;
+  bouquetCanvas.height = wrap.clientHeight * 2;
+  bouquetCanvas.style.width = wrap.clientWidth + 'px';
+  bouquetCanvas.style.height = wrap.clientHeight + 'px';
+}
+
+function renderBouquet() {
+  resizeBouquet();
+  const w = bouquetCanvas.width;
+  const h = bouquetCanvas.height;
+  boCtx.clearRect(0, 0, w, h);
+
+  if (completedFlowers.length === 0) {
+    // Empty state
+    boCtx.fillStyle = '#c8b8aa';
+    boCtx.font = '24px Quicksand';
+    boCtx.textAlign = 'center';
+    boCtx.fillText('Your bouquet', w / 2, h / 2 - 14);
+    boCtx.fillText('will appear here', w / 2, h / 2 + 14);
+    requestAnimationFrame(renderBouquet);
+    return;
+  }
+
+  const cx = w / 2;
+  const baseY = h * 0.82;
+
+  // Draw vase
+  drawVaseSmall(boCtx, cx, baseY, 100, 70);
+
+  // Draw each completed flower
+  const total = completedFlowers.length;
+  for (let i = 0; i < total; i++) {
+    const f = completedFlowers[i];
+    const t = total === 1 ? 0.5 : i / (total - 1);
+    const angle = (t - 0.5) * 0.5;
+    const xOff = (t - 0.5) * Math.min(total * 35, 140);
+
+    let flowerPieces;
+    if (f.type === 'sunflower') flowerPieces = generateSunflowerPieces();
+    else if (f.type === 'rose') flowerPieces = generateRosePieces();
+    else flowerPieces = generateDaisyPieces();
+
+    const scale = 1.4;
+    const stemBaseX = cx + xOff;
+    const stemBaseY = baseY - 60;
+
+    boCtx.save();
+    boCtx.translate(stemBaseX, stemBaseY);
+    boCtx.rotate(angle);
+
+    for (const p of flowerPieces) {
+      drawPiece(boCtx, p, 0, 0, scale, 1);
+    }
+
+    boCtx.restore();
+  }
+
+  requestAnimationFrame(renderBouquet);
+}
+
+function drawVaseSmall(ctx, cx, baseY, vw, vh) {
+  const brickH = 12;
+  const rows = Math.floor(vh / brickH);
+  for (let i = 0; i < rows; i++) {
+    const t = i / rows;
+    const rowY = baseY - (i + 1) * brickH;
+    const widthMult = 1 - Math.abs(t - 0.3) * 0.35;
+    const rw = vw * widthMult;
+    const shade = i % 2 === 0 ? '#d4b8a0' : '#c9ad95';
+    drawBrick(ctx, cx, rowY + brickH / 2, rw, brickH, shade, 3);
+  }
+  // Rim
+  drawBrick(ctx, cx, baseY - vh - 4, vw * 0.8, 10, '#b89878', 5);
+}
+
+// ===================== INIT =====================
+resetBuild();
+requestAnimationFrame(renderBuild);
+requestAnimationFrame(renderBouquet);
+window.addEventListener('resize', () => { resizeBuild(); resizeBouquet(); });
+</script>
+</body>
+</html>

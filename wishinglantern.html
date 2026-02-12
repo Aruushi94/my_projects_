@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wishing Lanterns</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Caveat:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    font-family: 'Cormorant Garamond', serif;
+    background: #0a0e1a;
+  }
+  canvas#sky {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%; z-index: 1;
+  }
+
+  #welcome {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(6, 8, 18, 0.7);
+    backdrop-filter: blur(12px);
+    transition: opacity 1s ease, visibility 1s;
+  }
+  #welcome.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+  .wcard {
+    text-align: center; max-width: 440px; padding: 52px 44px;
+    background: rgba(255, 248, 230, 0.06);
+    border: 1px solid rgba(255, 200, 100, 0.12);
+    border-radius: 28px;
+    box-shadow: 0 0 80px rgba(255, 180, 80, 0.08);
+    animation: softIn 1s ease forwards;
+  }
+  @keyframes softIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: none; }
+  }
+  .wcard h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.6rem; color: #ffecd0;
+    margin-bottom: 12px; font-weight: 400;
+    text-shadow: 0 0 40px rgba(255, 200, 100, 0.2);
+  }
+  .wcard p {
+    font-size: 1.05rem; color: #b8a890; line-height: 1.7;
+    margin-bottom: 32px; font-weight: 300; font-style: italic;
+  }
+  .wcard button {
+    padding: 15px 48px; border: 1px solid rgba(255, 200, 100, 0.3);
+    background: rgba(255, 200, 100, 0.08); color: #ffecd0;
+    border-radius: 50px; font-family: 'Cormorant Garamond', serif;
+    font-size: 1.1rem; font-weight: 300; cursor: pointer;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    transition: all 0.3s;
+  }
+  .wcard button:hover {
+    background: rgba(255, 200, 100, 0.15);
+    box-shadow: 0 0 30px rgba(255, 200, 100, 0.1);
+  }
+
+  #bar {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    z-index: 20; display: flex; align-items: center; gap: 16px;
+    opacity: 0; transition: opacity 0.6s 0.4s;
+  }
+  #bar.show { opacity: 1; }
+  .make-btn {
+    padding: 15px 36px;
+    background: rgba(255, 220, 140, 0.1);
+    border: 1px solid rgba(255, 200, 100, 0.25);
+    border-radius: 50px; color: #ffecd0;
+    font-family: 'Caveat', cursive; font-size: 1.3rem;
+    cursor: pointer; backdrop-filter: blur(8px);
+    transition: all 0.25s;
+  }
+  .make-btn:hover {
+    background: rgba(255, 220, 140, 0.18);
+    box-shadow: 0 0 24px rgba(255, 200, 100, 0.1);
+  }
+  .lcount {
+    font-family: 'Cormorant Garamond', serif; font-size: 0.9rem;
+    color: rgba(255, 230, 180, 0.4); font-style: italic;
+  }
+
+  .modal {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(6, 8, 18, 0.6); backdrop-filter: blur(8px);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 0.35s, visibility 0.35s;
+  }
+  .modal.show { opacity: 1; visibility: visible; pointer-events: all; }
+
+  .create-panel {
+    width: 440px; max-height: 92vh; overflow-y: auto;
+    background: #1a1520;
+    border: 1px solid rgba(255, 200, 100, 0.1);
+    border-radius: 24px; padding: 34px 30px 26px;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+    animation: softIn 0.35s ease;
+  }
+  .create-panel::-webkit-scrollbar { width: 6px; }
+  .create-panel::-webkit-scrollbar-thumb { background: rgba(255,200,100,0.15); border-radius: 3px; }
+  .create-panel h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem; color: #ffecd0; font-weight: 400; margin-bottom: 4px;
+  }
+  .create-panel .sub {
+    font-size: 0.85rem; color: #8a7a6a; margin-bottom: 20px; font-style: italic;
+  }
+  .field-label {
+    font-size: 0.75rem; color: #a09080;
+    text-transform: uppercase; letter-spacing: 0.15em;
+    margin-bottom: 8px; display: block; margin-top: 16px;
+  }
+  .create-panel textarea {
+    width: 100%; height: 100px;
+    background: rgba(255, 248, 230, 0.05);
+    border: 1px solid rgba(255, 200, 100, 0.12);
+    border-radius: 14px; padding: 14px 16px;
+    font-family: 'Caveat', cursive; font-size: 1.2rem;
+    color: #ffecd0; resize: none; outline: none;
+    transition: border-color 0.2s;
+  }
+  .create-panel textarea:focus { border-color: rgba(255, 200, 100, 0.3); }
+  .create-panel textarea::placeholder { color: #5a4a3a; }
+
+  .option-row { display: flex; gap: 10px; margin: 8px 0; flex-wrap: wrap; align-items: center; }
+  .lcolor {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 2px solid transparent; cursor: pointer;
+    transition: transform 0.12s, border-color 0.2s;
+  }
+  .lcolor:hover { transform: scale(1.1); }
+  .lcolor.on { border-color: #ffecd0; transform: scale(1.1); }
+
+  .decos { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .deco-btn {
+    padding: 7px 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 200, 100, 0.1);
+    border-radius: 20px; color: #c0b0a0; font-size: 0.88rem;
+    cursor: pointer; transition: all 0.15s;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .deco-btn:hover { background: rgba(255, 255, 255, 0.08); }
+  .deco-btn.on {
+    background: rgba(255, 200, 100, 0.1);
+    border-color: rgba(255, 200, 100, 0.25); color: #ffecd0;
+  }
+
+  /* Decoration color row */
+  .dcolor {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid transparent; cursor: pointer;
+    transition: transform 0.12s, border-color 0.15s;
+  }
+  .dcolor:hover { transform: scale(1.1); }
+  .dcolor.on { border-color: #ffecd0; transform: scale(1.1); }
+
+  .preview-area { display: flex; justify-content: center; margin: 14px 0 18px; }
+  canvas#previewCanvas { width: 200px; height: 260px; border-radius: 14px; }
+
+  .panel-btns { display: flex; gap: 10px; justify-content: flex-end; }
+  .pbtn {
+    padding: 11px 24px; border-radius: 12px;
+    font-family: 'Cormorant Garamond', serif; font-size: 0.92rem;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .pbtn-cancel { background: none; border: 1px solid rgba(255,200,100,0.12); color: #8a7a6a; }
+  .pbtn-release {
+    background: linear-gradient(135deg, rgba(255,180,60,0.25), rgba(255,140,40,0.15));
+    border: 1px solid rgba(255, 200, 100, 0.25);
+    color: #ffecd0; letter-spacing: 0.06em;
+  }
+  .pbtn-release:hover { box-shadow: 0 0 20px rgba(255, 180, 80, 0.15); }
+
+  #releaseOverlay {
+    position: fixed; inset: 0; z-index: 80;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(6, 8, 18, 0.4);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 0.5s, visibility 0.5s;
+  }
+  #releaseOverlay.show { opacity: 1; visibility: visible; pointer-events: all; }
+  .release-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem; color: #ffecd0;
+    font-style: italic; font-weight: 300;
+    opacity: 0; animation: fadeUp 2.5s ease forwards 0.5s;
+  }
+  @keyframes fadeUp {
+    0% { opacity: 0; transform: translateY(10px); }
+    30% { opacity: 1; transform: none; }
+    100% { opacity: 0; transform: translateY(-20px); }
+  }
+
+  @media (max-width: 500px) {
+    .wcard { margin: 16px; padding: 40px 28px; }
+    .wcard h1 { font-size: 2rem; }
+    .create-panel { width: calc(100% - 24px); padding: 26px 20px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="sky"></canvas>
+
+<div id="welcome">
+  <div class="wcard">
+    <h1>Wishing Lanterns</h1>
+    <p>Write a secret wish, decorate a lantern, and release it into the night sky. Once it flies, your wish is carried away — hidden forever among the stars.</p>
+    <button onclick="enter()">Release your first wish</button>
+  </div>
+</div>
+
+<div id="bar">
+  <button class="make-btn" onclick="openCreate()">✦ Light a lantern</button>
+  <span class="lcount" id="lcount"></span>
+</div>
+
+<div class="modal" id="createModal">
+  <div class="create-panel">
+    <h2>Your wish</h2>
+    <p class="sub">Write it secretly — once released, it's gone forever</p>
+    <textarea id="wishInput" placeholder="I wish for..."></textarea>
+
+    <span class="field-label">Lantern glow</span>
+    <div class="option-row" id="colorRow">
+      <div class="lcolor on" style="background:radial-gradient(circle,#ffe4a0,#e8a030)" data-c="warm" onclick="pickLC(this)"></div>
+      <div class="lcolor" style="background:radial-gradient(circle,#ffb8b8,#e06060)" data-c="rose" onclick="pickLC(this)"></div>
+      <div class="lcolor" style="background:radial-gradient(circle,#b8d8ff,#5090d0)" data-c="blue" onclick="pickLC(this)"></div>
+      <div class="lcolor" style="background:radial-gradient(circle,#c8ffcc,#50b860)" data-c="green" onclick="pickLC(this)"></div>
+      <div class="lcolor" style="background:radial-gradient(circle,#e8c8ff,#9060c0)" data-c="purple" onclick="pickLC(this)"></div>
+      <div class="lcolor" style="background:radial-gradient(circle,#fff0c0,#ffffff)" data-c="white" onclick="pickLC(this)"></div>
+    </div>
+
+    <span class="field-label">Decorations</span>
+    <div class="decos" id="decoRow">
+      <button class="deco-btn" data-d="stars" onclick="toggleDeco(this)">⭐ Stars</button>
+      <button class="deco-btn" data-d="hearts" onclick="toggleDeco(this)">♥ Hearts</button>
+      <button class="deco-btn" data-d="dots" onclick="toggleDeco(this)">● Dots</button>
+      <button class="deco-btn" data-d="swirls" onclick="toggleDeco(this)">〰 Swirls</button>
+      <button class="deco-btn" data-d="moons" onclick="toggleDeco(this)">☽ Moons</button>
+    </div>
+
+    <span class="field-label">Decoration color</span>
+    <div class="option-row" id="decoColorRow">
+      <div class="dcolor on" style="background:#ffffff" data-dc="white" onclick="pickDC(this)"></div>
+      <div class="dcolor" style="background:#ffd700" data-dc="gold" onclick="pickDC(this)"></div>
+      <div class="dcolor" style="background:#ff6b8a" data-dc="pink" onclick="pickDC(this)"></div>
+      <div class="dcolor" style="background:#80d0ff" data-dc="skyblue" onclick="pickDC(this)"></div>
+      <div class="dcolor" style="background:#a0ffb0" data-dc="mint" onclick="pickDC(this)"></div>
+      <div class="dcolor" style="background:#d0a0ff" data-dc="lavender" onclick="pickDC(this)"></div>
+      <div class="dcolor" style="background:#ff9040" data-dc="orange" onclick="pickDC(this)"></div>
+    </div>
+
+    <div class="preview-area">
+      <canvas id="previewCanvas" width="400" height="520"></canvas>
+    </div>
+
+    <div class="panel-btns">
+      <button class="pbtn pbtn-cancel" onclick="closeCreate()">Cancel</button>
+      <button class="pbtn pbtn-release" onclick="releaseLantern()">Release into the sky ✦</button>
+    </div>
+  </div>
+</div>
+
+<div id="releaseOverlay">
+  <div class="release-text">Your wish drifts skyward...</div>
+</div>
+
+<script>
+const sky = document.getElementById('sky');
+const sCtx = sky.getContext('2d');
+let W, H;
+function resize() { W = sky.width = window.innerWidth; H = sky.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', resize);
+
+// Stars
+const bgStars = [];
+for (let i = 0; i < 220; i++) {
+  bgStars.push({
+    x: Math.random(), y: Math.random() * 0.8,
+    r: Math.random() * 1.6 + 0.2,
+    phase: Math.random() * Math.PI * 2,
+    speed: 0.002 + Math.random() * 0.008,
+    bright: 0.25 + Math.random() * 0.75
+  });
+}
+
+let floatingLanterns = [];
+let totalReleased = 0;
+let entered = false;
+let chosenColor = 'warm';
+let chosenDecos = new Set();
+let chosenDecoColor = 'white';
+
+const CMAP = {
+  warm:   { body: '#e8a030', glow: '#ffe4a0', rgb: '255,228,160' },
+  rose:   { body: '#d06060', glow: '#ffb8b8', rgb: '255,184,184' },
+  blue:   { body: '#4080c0', glow: '#b8d8ff', rgb: '184,216,255' },
+  green:  { body: '#40a050', glow: '#c8ffcc', rgb: '200,255,204' },
+  purple: { body: '#7848a8', glow: '#e0c0ff', rgb: '224,192,255' },
+  white:  { body: '#c8b880', glow: '#fffff0', rgb: '255,255,240' },
+};
+
+const DCMAP = {
+  white:    'rgba(255,255,255,',
+  gold:     'rgba(255,215,0,',
+  pink:     'rgba(255,107,138,',
+  skyblue:  'rgba(128,208,255,',
+  mint:     'rgba(160,255,176,',
+  lavender: 'rgba(208,160,255,',
+  orange:   'rgba(255,144,64,',
+};
+
+function enter() {
+  document.getElementById('welcome').classList.add('gone');
+  entered = true;
+  setTimeout(() => document.getElementById('bar').classList.add('show'), 400);
+}
+
+function openCreate() {
+  document.getElementById('createModal').classList.add('show');
+  document.getElementById('wishInput').value = '';
+  chosenColor = 'warm';
+  chosenDecos.clear();
+  chosenDecoColor = 'white';
+  document.querySelectorAll('.lcolor').forEach(el => el.classList.remove('on'));
+  document.querySelector('.lcolor').classList.add('on');
+  document.querySelectorAll('.deco-btn').forEach(el => el.classList.remove('on'));
+  document.querySelectorAll('.dcolor').forEach(el => el.classList.remove('on'));
+  document.querySelector('.dcolor').classList.add('on');
+}
+
+function closeCreate() { document.getElementById('createModal').classList.remove('show'); }
+
+function pickLC(el) {
+  document.querySelectorAll('.lcolor').forEach(e => e.classList.remove('on'));
+  el.classList.add('on');
+  chosenColor = el.dataset.c;
+}
+
+function pickDC(el) {
+  document.querySelectorAll('.dcolor').forEach(e => e.classList.remove('on'));
+  el.classList.add('on');
+  chosenDecoColor = el.dataset.dc;
+}
+
+function toggleDeco(el) {
+  const d = el.dataset.d;
+  if (chosenDecos.has(d)) { chosenDecos.delete(d); el.classList.remove('on'); }
+  else { chosenDecos.add(d); el.classList.add('on'); }
+}
+
+function releaseLantern() {
+  const text = document.getElementById('wishInput').value.trim();
+  if (!text) { document.getElementById('wishInput').focus(); return; }
+  closeCreate();
+
+  const overlay = document.getElementById('releaseOverlay');
+  overlay.classList.add('show');
+
+  floatingLanterns.push({
+    x: W / 2, y: H * 0.55,
+    vx: (Math.random() - 0.5) * 0.25,
+    vy: -0.5 - Math.random() * 0.25,
+    color: chosenColor,
+    decos: new Set(chosenDecos),
+    decoColor: chosenDecoColor,
+    size: 1.2,
+    opacity: 1,
+    phase: Math.random() * Math.PI * 2,
+    age: 0,
+  });
+
+  totalReleased++;
+  document.getElementById('lcount').textContent = totalReleased + (totalReleased === 1 ? ' lantern released' : ' lanterns released');
+  setTimeout(() => overlay.classList.remove('show'), 2800);
+}
+
+// ============ DRAW LANTERN ============
+function drawLantern(ctx, x, y, size, color, decos, decoColor, opacity, time) {
+  const c = CMAP[color] || CMAP.warm;
+  const dc = DCMAP[decoColor] || DCMAP.white;
+  const s = size;
+  const lw = 56 * s;
+  const lh = 76 * s;
+
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.translate(x, y);
+
+  // Outer glow
+  const glR = lh * 2.8;
+  const gl = ctx.createRadialGradient(0, 0, 0, 0, 0, glR);
+  gl.addColorStop(0, `rgba(${c.rgb}, ${0.18 * opacity})`);
+  gl.addColorStop(0.35, `rgba(${c.rgb}, ${0.05 * opacity})`);
+  gl.addColorStop(1, `rgba(${c.rgb}, 0)`);
+  ctx.fillStyle = gl;
+  ctx.beginPath();
+  ctx.arc(0, 0, glR, 0, Math.PI * 2);
+  ctx.fill();
+
+  const bx = -lw / 2;
+  const by = -lh / 2;
+
+  // Body gradient
+  const bg = ctx.createRadialGradient(0, -lh * 0.1, lw * 0.12, 0, 0, lh * 0.65);
+  bg.addColorStop(0, c.glow);
+  bg.addColorStop(0.55, c.body);
+  bg.addColorStop(1, darken(c.body, 0.45));
+  ctx.fillStyle = bg;
+
+  // Lantern shape
+  ctx.beginPath();
+  ctx.moveTo(bx + 10 * s, by);
+  ctx.lineTo(bx + lw - 10 * s, by);
+  ctx.quadraticCurveTo(bx + lw + 6 * s, by + lh * 0.35, bx + lw - 2 * s, by + lh * 0.72);
+  ctx.quadraticCurveTo(bx + lw * 0.5, by + lh + 8 * s, bx + 2 * s, by + lh * 0.72);
+  ctx.quadraticCurveTo(bx - 6 * s, by + lh * 0.35, bx + 10 * s, by);
+  ctx.closePath();
+  ctx.fill();
+
+  // Inner light
+  const ig = ctx.createRadialGradient(0, -lh * 0.05, 0, 0, 0, lw * 0.45);
+  ig.addColorStop(0, 'rgba(255,255,255,0.22)');
+  ig.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = ig;
+  ctx.fill();
+
+  // Top rim
+  ctx.fillStyle = darken(c.body, 0.35);
+  ctx.beginPath();
+  ctx.roundRect(bx + 5 * s, by - 5 * s, lw - 10 * s, 7 * s, 3 * s);
+  ctx.fill();
+
+  // Top handle
+  ctx.strokeStyle = darken(c.body, 0.35);
+  ctx.lineWidth = 2 * s;
+  ctx.beginPath();
+  ctx.arc(0, by - 5 * s, 10 * s, Math.PI, 0);
+  ctx.stroke();
+
+  // Bottom tip
+  ctx.fillStyle = darken(c.body, 0.35);
+  ctx.beginPath();
+  ctx.arc(0, lh * 0.4, 3.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Vertical ribs
+  ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+  ctx.lineWidth = 0.8 * s;
+  for (let i = -1; i <= 1; i++) {
+    const rx = i * lw * 0.24;
+    ctx.beginPath();
+    ctx.moveTo(rx, by + 3 * s);
+    ctx.quadraticCurveTo(rx + i * 4 * s, 0, rx * 0.5, lh * 0.36);
+    ctx.stroke();
+  }
+
+  // Horizontal bands
+  ctx.strokeStyle = 'rgba(0,0,0,0.04)';
+  ctx.lineWidth = 0.6 * s;
+  for (let band = 0.2; band <= 0.6; band += 0.2) {
+    const bby = -lh / 2 + lh * band;
+    const bw2 = lw * 0.48 * (1 - Math.abs(band - 0.4) * 0.6);
+    ctx.beginPath();
+    ctx.moveTo(-bw2, bby);
+    ctx.lineTo(bw2, bby);
+    ctx.stroke();
+  }
+
+  // DECORATIONS
+  const dAlpha = 0.45;
+  if (decos.has('stars')) {
+    drawStar5(ctx, -lw * 0.2, -lh * 0.12, 7 * s, dc + dAlpha + ')', time);
+    drawStar5(ctx, lw * 0.16, lh * 0.06, 5.5 * s, dc + dAlpha + ')', time);
+    drawStar5(ctx, 0, -lh * 0.28, 4.5 * s, dc + (dAlpha - 0.1) + ')', time);
+    drawStar5(ctx, -lw * 0.06, lh * 0.2, 4 * s, dc + (dAlpha - 0.1) + ')', time);
+    drawStar5(ctx, lw * 0.22, -lh * 0.2, 3.5 * s, dc + (dAlpha - 0.15) + ')', time);
+  }
+  if (decos.has('hearts')) {
+    drawHeart(ctx, -lw * 0.13, 0, 7 * s, dc + dAlpha + ')');
+    drawHeart(ctx, lw * 0.12, -lh * 0.18, 5 * s, dc + (dAlpha - 0.1) + ')');
+    drawHeart(ctx, 0, lh * 0.18, 5.5 * s, dc + (dAlpha - 0.1) + ')');
+  }
+  if (decos.has('dots')) {
+    ctx.fillStyle = dc + '0.32)';
+    for (let d = 0; d < 12; d++) {
+      const dx = Math.sin(d * 1.6 + 0.5) * lw * 0.28;
+      const dy = Math.cos(d * 1.2 + 0.3) * lh * 0.25 - lh * 0.04;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 2.5 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (decos.has('swirls')) {
+    ctx.strokeStyle = dc + '0.25)';
+    ctx.lineWidth = 1.5 * s;
+    // Two spirals
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.beginPath();
+      for (let a = 0; a < Math.PI * 3.5; a += 0.12) {
+        const sr = a * 1.8 * s;
+        const sx = side * lw * 0.12 + Math.cos(a) * sr * 0.25;
+        const sy = Math.sin(a) * sr * 0.25 - lh * 0.05;
+        if (a === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+    }
+  }
+  if (decos.has('moons')) {
+    drawMoon(ctx, lw * 0.12, -lh * 0.14, 7.5 * s, dc + dAlpha + ')');
+    drawMoon(ctx, -lw * 0.18, lh * 0.1, 5 * s, dc + (dAlpha - 0.1) + ')');
+  }
+
+  // Flame
+  const fl = Math.sin(time * 0.006) * 2.5 * s;
+  const fg = ctx.createRadialGradient(0, lh * 0.44 + fl, 0, 0, lh * 0.44, 10 * s);
+  fg.addColorStop(0, 'rgba(255, 240, 180, 0.55)');
+  fg.addColorStop(0.5, 'rgba(255, 180, 80, 0.18)');
+  fg.addColorStop(1, 'rgba(255, 180, 80, 0)');
+  ctx.fillStyle = fg;
+  ctx.beginPath();
+  ctx.arc(0, lh * 0.44 + fl, 10 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawStar5(ctx, x, y, r, color, time) {
+  const tw = 0.85 + Math.sin(time * 0.004 + x + y) * 0.15;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha *= tw;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    const a2 = a + Math.PI / 5;
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    ctx.lineTo(Math.cos(a2) * r * 0.38, Math.sin(a2) * r * 0.38);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawHeart(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, r * 0.35);
+  ctx.bezierCurveTo(-r, -r * 0.3, -r * 0.5, -r, 0, -r * 0.4);
+  ctx.bezierCurveTo(r * 0.5, -r, r, -r * 0.3, 0, r * 0.35);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawMoon(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  // Cut out
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath();
+  ctx.arc(r * 0.35, -r * 0.12, r * 0.72, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+}
+
+function darken(hex, amt) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgb(${Math.floor(r * amt)},${Math.floor(g * amt)},${Math.floor(b * amt)})`;
+}
+
+// ============ PREVIEW ============
+const pCvs = document.getElementById('previewCanvas');
+const pCtx = pCvs.getContext('2d');
+
+function renderPreview(time) {
+  pCtx.clearRect(0, 0, 400, 520);
+  pCtx.fillStyle = '#0c1020';
+  pCtx.fillRect(0, 0, 400, 520);
+
+  pCtx.fillStyle = 'rgba(255,255,255,0.35)';
+  [[60, 50], [300, 70], [180, 35], [340, 140], [40, 130], [250, 45], [120, 100]].forEach(([sx, sy]) => {
+    pCtx.beginPath(); pCtx.arc(sx, sy, 1, 0, Math.PI * 2); pCtx.fill();
+  });
+
+  drawLantern(pCtx, 200, 260, 2.6, chosenColor, chosenDecos, chosenDecoColor, 1, time);
+}
+
+// ============ MAIN RENDER ============
+function render(time) {
+  resize();
+  sCtx.clearRect(0, 0, W, H);
+
+  // Sky
+  const sg = sCtx.createLinearGradient(0, 0, 0, H);
+  sg.addColorStop(0, '#050810');
+  sg.addColorStop(0.25, '#0a1028');
+  sg.addColorStop(0.55, '#0e1838');
+  sg.addColorStop(1, '#182050');
+  sCtx.fillStyle = sg;
+  sCtx.fillRect(0, 0, W, H);
+
+  // Stars
+  for (const s of bgStars) {
+    const tw = s.bright * (0.45 + Math.sin(time * s.speed + s.phase) * 0.55);
+    sCtx.fillStyle = `rgba(220, 230, 255, ${tw})`;
+    sCtx.beginPath();
+    sCtx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+    sCtx.fill();
+  }
+
+  // Horizon ambient
+  const hz = sCtx.createRadialGradient(W * 0.5, H * 1.05, 0, W * 0.5, H, H * 0.45);
+  hz.addColorStop(0, 'rgba(30, 40, 80, 0.25)');
+  hz.addColorStop(1, 'rgba(0,0,0,0)');
+  sCtx.fillStyle = hz;
+  sCtx.fillRect(0, 0, W, H);
+
+  // Floating lanterns
+  for (let i = floatingLanterns.length - 1; i >= 0; i--) {
+    const l = floatingLanterns[i];
+    l.age++;
+    l.x += l.vx + Math.sin(time * 0.0004 + l.phase) * 0.18;
+    l.y += l.vy;
+
+    if (l.y < H * 0.25) {
+      l.vy *= 0.9992;
+      l.size *= 0.9994;
+      l.opacity *= 0.999;
+    }
+    if (l.age > 250) l.vy = Math.max(l.vy, -0.12);
+    if (l.opacity < 0.015 || l.y < -400) { floatingLanterns.splice(i, 1); continue; }
+
+    const dFactor = Math.max(0.15, l.y / H);
+    const dSize = l.size * (0.35 + dFactor * 0.65);
+
+    drawLantern(sCtx, l.x, l.y, dSize, l.color, l.decos, l.decoColor, l.opacity, time);
+  }
+
+  // Preview
+  if (document.getElementById('createModal').classList.contains('show')) {
+    renderPreview(time);
+  }
+
+  requestAnimationFrame(render);
+}
+
+requestAnimationFrame(render);
+</script>
+</body>
+</html>

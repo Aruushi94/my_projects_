@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aarushi's Experiments</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Outfit:wght@200;300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0c0e14;
+    --card-bg: #14161e;
+    --border: rgba(255,255,255,0.06);
+    --text: #e8e4de;
+    --text-dim: #6a6870;
+    --accent1: #7abaff;
+    --accent2: #ff8a9e;
+    --accent3: #ffc846;
+    --accent4: #a78bfa;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 300;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.5;
+  }
+
+  /* Ambient blobs */
+  .blob {
+    position: fixed; border-radius: 50%;
+    filter: blur(100px); opacity: 0.07;
+    pointer-events: none; z-index: 0;
+  }
+  .blob-1 { width: 500px; height: 500px; background: var(--accent1); top: -100px; left: -100px; }
+  .blob-2 { width: 400px; height: 400px; background: var(--accent2); bottom: -80px; right: -60px; }
+  .blob-3 { width: 300px; height: 300px; background: var(--accent3); top: 40%; left: 60%; }
+
+  .container {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 0 28px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    padding: 80px 0 50px;
+    opacity: 0;
+    animation: fadeSlide 0.8s ease forwards 0.2s;
+  }
+  header .label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.25em;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 3.2rem;
+    font-weight: 400;
+    line-height: 1.15;
+    margin-bottom: 14px;
+    background: linear-gradient(135deg, #e8e4de 30%, #a8a4a0);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  header p {
+    font-size: 1.05rem;
+    color: var(--text-dim);
+    line-height: 1.6;
+    max-width: 520px;
+  }
+
+  /* Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    padding-bottom: 80px;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px 28px 28px;
+    text-decoration: none;
+    color: var(--text);
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s;
+    cursor: pointer;
+    display: block;
+    opacity: 0;
+    animation: fadeSlide 0.7s ease forwards;
+  }
+  .card:nth-child(1) { animation-delay: 0.4s; }
+  .card:nth-child(2) { animation-delay: 0.55s; }
+  .card:nth-child(3) { animation-delay: 0.7s; }
+  .card:nth-child(4) { animation-delay: 0.85s; }
+
+  .card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 20px 20px 0 0;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .card:hover::before { opacity: 1; }
+
+  .card-1::before { background: linear-gradient(90deg, var(--accent1), #40e0d0); }
+  .card-1:hover { border-color: rgba(122, 186, 255, 0.15); }
+  .card-2::before { background: linear-gradient(90deg, var(--accent2), var(--accent3)); }
+  .card-2:hover { border-color: rgba(255, 138, 158, 0.15); }
+  .card-3::before { background: linear-gradient(90deg, var(--accent3), #ff8040); }
+  .card-3:hover { border-color: rgba(255, 200, 70, 0.15); }
+  .card-4::before { background: linear-gradient(90deg, var(--accent4), var(--accent2)); }
+  .card-4:hover { border-color: rgba(167, 139, 250, 0.15); }
+
+  /* Card glow on hover */
+  .card::after {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(circle at center, rgba(255,255,255,0.02), transparent 60%);
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .card:hover::after { opacity: 1; }
+
+  .card-icon {
+    font-size: 2.2rem;
+    margin-bottom: 16px;
+    display: block;
+    line-height: 1;
+  }
+
+  .card h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.35rem;
+    font-weight: 400;
+    margin-bottom: 8px;
+  }
+
+  .card p {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    line-height: 1.55;
+    margin-bottom: 18px;
+  }
+
+  .card-tags {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tag {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.04);
+    color: var(--text-dim);
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .card-arrow {
+    position: absolute;
+    top: 28px; right: 24px;
+    font-size: 1.1rem;
+    color: var(--text-dim);
+    transition: transform 0.25s, color 0.25s;
+  }
+  .card:hover .card-arrow {
+    transform: translate(3px, -3px);
+    color: var(--text);
+  }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 0 0 48px;
+    opacity: 0;
+    animation: fadeSlide 0.7s ease forwards 1s;
+  }
+  .footer p {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+  }
+
+  @media (max-width: 600px) {
+    .grid { grid-template-columns: 1fr; }
+    header h1 { font-size: 2.2rem; }
+    header { padding: 50px 0 36px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+
+<div class="container">
+  <header>
+    <div class="label">Creative Experiments</div>
+    <h1>Aarushi's Playground</h1>
+    <p>A collection of interactive web experiments — games, tools, and tiny worlds made with code.</p>
+  </header>
+
+  <div class="grid">
+
+    <a class="card card-1" href="ballgame1.html">
+      <span class="card-arrow">↗</span>
+      <span class="card-icon">🔮</span>
+      <h2>Gliding Ball</h2>
+      <p>Guide a glowing ball across the screen to reveal hidden words. Progressive difficulty with a ticking timer — can you complete 5 words?</p>
+      <div class="card-tags">
+        <span class="tag">Game</span>
+        <span class="tag">p5.js</span>
+        <span class="tag">Keyboard</span>
+      </div>
+    </a>
+
+    <a class="card card-2" href="legoflower.html">
+      <span class="card-arrow">↗</span>
+      <span class="card-icon">🧱</span>
+      <h2>LEGO Flower Builder</h2>
+      <p>Place each brick piece-by-piece to build sunflowers, roses, and daisies. Assemble a full bouquet in a LEGO vase.</p>
+      <div class="card-tags">
+        <span class="tag">Creative</span>
+        <span class="tag">Canvas</span>
+        <span class="tag">Interactive</span>
+      </div>
+    </a>
+
+    <a class="card card-3" href="wishinglantern.html">
+      <span class="card-arrow">↗</span>
+      <span class="card-icon">🏮</span>
+      <h2>Wishing Lanterns</h2>
+      <p>Write a secret wish, decorate a glowing lantern with stars and hearts, then release it into the night sky — gone forever.</p>
+      <div class="card-tags">
+        <span class="tag">Poetic</span>
+        <span class="tag">Canvas</span>
+        <span class="tag">Ambient</span>
+      </div>
+    </a>
+
+    <a class="card card-4" href="star.html">
+      <span class="card-arrow">↗</span>
+      <span class="card-icon">✨</span>
+      <h2>Star Garden</h2>
+      <p>Draw star shapes freehand on a dark sky and watch them come alive — glowing, pulsing, and twinkling in your personal constellation.</p>
+      <div class="card-tags">
+        <span class="tag">Generative</span>
+        <span class="tag">Drawing</span>
+        <span class="tag">Canvas</span>
+      </div>
+    </a>
+
+  </div>
+
+  <div class="footer">
+    <p>Built with curiosity & code</p>
+  </div>
+</div>
+
+</body>
+</html>

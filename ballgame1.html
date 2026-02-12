@@ -1,0 +1,536 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Gliding Ball — Fill the Word</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+html,body { height:100%; margin:0; background:#081026; color:#dfeeff; font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial; overflow:hidden; }
+#ui {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 10;
+  background: rgba(0,0,0,0.35);
+  padding: 10px 14px;
+  border-radius: 12px;
+  backdrop-filter: blur(6px);
+  font-size: 14px;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.stat-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.stat-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #7a9cc0;
+}
+.stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.stat-value.time { color: #ffcc66; }
+.stat-value.score { color: #7aff99; }
+.stat-value.progress { color: #88bbff; }
+#levelBadge {
+  font-size: 10px;
+  color: #ffd166;
+  margin-top: 2px;
+  letter-spacing: 0.08em;
+}
+#centerHint {
+  position: absolute;
+  left:50%;
+  top:10px;
+  transform: translateX(-50%);
+  color:#cfe8ff88;
+  font-size:13px;
+  z-index:10;
+  pointer-events: none;
+}
+#overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4,8,20,0.92);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+#overlay.show {
+  opacity: 1;
+  pointer-events: all;
+}
+#overlay h1 {
+  font-size: 48px;
+  margin: 0 0 8px;
+  color: #7aff99;
+  text-shadow: 0 0 30px rgba(120,255,150,0.4);
+}
+#overlay .sub {
+  font-size: 18px;
+  color: #99bbdd;
+  margin-bottom: 24px;
+}
+#overlay button {
+  padding: 12px 36px;
+  font-size: 16px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #3a7bd5, #00d2ff);
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  transition: transform 0.15s;
+}
+#overlay button:hover { transform: scale(1.05); }
+#timerBar {
+  position: absolute;
+  top: 0; left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #ffcc44, #ff6644);
+  z-index: 20;
+  transition: width 0.3s linear;
+}
+#wordReveal {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  color: #6a8aaa;
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+#wordReveal.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="timerBar"></div>
+<div id="ui">
+  <div class="stat-box">
+    <span class="stat-label">Time</span>
+    <span class="stat-value time" id="timerDisplay">25</span>
+  </div>
+  <div class="stat-box">
+    <span class="stat-label">Score</span>
+    <span class="stat-value score" id="scoreDisplay">0</span>
+    <span class="stat-label" style="margin-top:2px">/ 5</span>
+  </div>
+  <div class="stat-box">
+    <span class="stat-label">Filled</span>
+    <span class="stat-value progress"><span id="filledCount">0</span>/<span id="totalCount">0</span></span>
+  </div>
+  <div class="stat-box">
+    <span class="stat-label">Round</span>
+    <span id="levelBadge">1 — Easy</span>
+  </div>
+</div>
+<div id="centerHint">Use arrow keys or WASD to glide the ball and reveal hidden blocks</div>
+<div id="wordReveal"></div>
+<div id="overlay">
+  <h1 id="overlayTitle">You Win!</h1>
+  <div class="sub" id="overlaySub">You completed 5 words</div>
+  <button id="overlayBtn">Play Again</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/p5@1.6.0/lib/p5.min.js"></script>
+<script>
+const WORD_BANK = [
+  "CREATE","DESIGN","PIXEL","LIGHT","SPACE","ORBIT","DREAM",
+  "GLOW","SPARK","DRIFT","PULSE","WAVE","BLOOM","SHIFT",
+  "ECHO","FLARE","HOVER","SWIFT","CURVE","FROST","BLAZE",
+  "CLOUD","STONE","RIVER","SOLAR","LUNAR","PRISM","VIBE",
+  "FOCUS","SHINE","TRAIL","COMET","FLAME","SURGE","NEXUS",
+  "ASTRO","BOLT","FLUID","SCOPE","CLIMB","CRAFT","VIVID",
+  "BLEND","CHARM","RIDGE","STEEL","NORTH","SOUTH","CORAL"
+];
+
+const PREFILL_RATIO = 0.25;
+const WIN_SCORE = 5;
+
+// Progressive difficulty: starts easy, gets harder
+const START_TIME = 25;
+const MIN_TIME = 10;
+const TIME_DECREASE = 2;
+
+let blockTargets = [];
+let blockSize = 24;
+let trails = [];
+const MAX_TRAILS = 60;
+let ball = { x: 300, y: 200, vx: 0, vy: 0, r: 20 };
+const accel = 0.3;
+const friction = 0.98;
+
+let currentWord = '';
+let score = 0;
+let round = 0;
+let timeLimit = START_TIME;
+let timeLeft = START_TIME;
+let lastTimeTick = 0;
+let gameState = 'playing';
+let usedWords = [];
+let revealTimer = 0;
+let flashAlpha = 0;
+let shakeAmount = 0;
+
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlayTitle');
+const overlaySub = document.getElementById('overlaySub');
+const overlayBtn = document.getElementById('overlayBtn');
+const wordRevealEl = document.getElementById('wordReveal');
+
+overlayBtn.addEventListener('click', () => {
+  score = 0;
+  round = 0;
+  usedWords = [];
+  gameState = 'playing';
+  overlay.classList.remove('show');
+  document.getElementById('scoreDisplay').textContent = '0';
+  startNewWord();
+});
+
+function getTimeForRound(r) {
+  return Math.max(MIN_TIME, START_TIME - r * TIME_DECREASE);
+}
+
+function getDifficultyLabel(r) {
+  const t = getTimeForRound(r);
+  if (t >= 23) return 'Easy';
+  if (t >= 19) return 'Warming up';
+  if (t >= 15) return 'Medium';
+  if (t >= 12) return 'Hard';
+  return 'Expert';
+}
+
+function pickWord() {
+  const available = WORD_BANK.filter(w => !usedWords.includes(w));
+  if (available.length === 0) usedWords = [];
+  const pool = available.length > 0 ? available : WORD_BANK;
+  const w = pool[Math.floor(Math.random() * pool.length)];
+  usedWords.push(w);
+  return w;
+}
+
+function startNewWord() {
+  currentWord = pickWord();
+  buildTargetsForWord(currentWord);
+  ball.x = width * 0.5;
+  ball.y = height * 0.72;
+  ball.vx = ball.vy = 0;
+  trails = [];
+  timeLimit = getTimeForRound(round);
+  timeLeft = timeLimit;
+  lastTimeTick = millis();
+  gameState = 'playing';
+  flashAlpha = 0;
+  shakeAmount = 0;
+  wordRevealEl.classList.remove('show');
+  wordRevealEl.textContent = '';
+  updateCounters();
+  updateTimerUI();
+  updateRoundUI();
+}
+
+function updateCounters() {
+  const total = blockTargets.length;
+  const filled = blockTargets.filter(b => b.filled).length;
+  document.getElementById('filledCount').textContent = filled;
+  document.getElementById('totalCount').textContent = total;
+}
+
+function updateTimerUI() {
+  const t = Math.max(0, Math.ceil(timeLeft));
+  document.getElementById('timerDisplay').textContent = t;
+  const pct = (timeLeft / timeLimit) * 100;
+  document.getElementById('timerBar').style.width = pct + '%';
+  const timerEl = document.getElementById('timerDisplay');
+  if (timeLeft <= 5) {
+    timerEl.style.color = '#ff6644';
+  } else if (timeLeft <= 10) {
+    timerEl.style.color = '#ffaa44';
+  } else {
+    timerEl.style.color = '#ffcc66';
+  }
+}
+
+function updateRoundUI() {
+  const label = getDifficultyLabel(round);
+  document.getElementById('levelBadge').textContent = (round + 1) + ' — ' + label;
+}
+
+const PATTERNS = {
+  "A":[ " XXX ", "X   X", "XXXXX", "X   X", "X   X", "X   X" ],
+  "B":[ "XXXX ", "X   X", "XXXX ", "X   X", "X   X", "XXXX " ],
+  "C":[ " XXX ", "X   X", "X    ", "X    ", "X   X", " XXX " ],
+  "D":[ "XXXX ", "X   X", "X   X", "X   X", "X   X", "XXXX " ],
+  "E":[ "XXXXX","X    ","XXX  ","X    ","X    ","XXXXX" ],
+  "F":[ "XXXXX","X    ","XXX  ","X    ","X    ","X    " ],
+  "G":[ " XXX ","X   X","X    ","X  XX","X   X"," XXXX"],
+  "H":[ "X   X","X   X","XXXXX","X   X","X   X","X   X"],
+  "I":[ " XXX ","  X  ","  X  ","  X  ","  X  "," XXX "],
+  "J":[ "  XXX","   X ","   X ","   X ","X  X "," XX  "],
+  "K":[ "X   X","X  X ","XXX  ","X  X ","X   X","X   X"],
+  "L":[ "X    ","X    ","X    ","X    ","X    ","XXXXX"],
+  "M":[ "X   X","XX XX","X X X","X   X","X   X","X   X"],
+  "N":[ "X   X","XX  X","X X X","X  XX","X   X","X   X"],
+  "O":[ " XXX ","X   X","X   X","X   X","X   X"," XXX "],
+  "P":[ "XXXX ","X   X","XXXX ","X    ","X    ","X    "],
+  "Q":[ " XXX ","X   X","X   X","X X X","X  X "," XX X"],
+  "R":[ "XXXX ","X   X","XXXX ","X X  ","X  X ","X   X"],
+  "S":[ " XXXX","X    "," XXX ","    X","    X","XXXX "],
+  "T":[ "XXXXX","  X  ","  X  ","  X  ","  X  ","  X  "],
+  "U":[ "X   X","X   X","X   X","X   X","X   X"," XXX "],
+  "V":[ "X   X","X   X","X   X"," X X "," X X ","  X  "],
+  "W":[ "X   X","X   X","X X X","X X X","XX XX","X   X"],
+  "X":[ "X   X"," X X ","  X  ","  X  "," X X ","X   X"],
+  "Y":[ "X   X"," X X ","  X  ","  X  ","  X  ","  X  "],
+  "Z":[ "XXXXX","   X ","  X  "," X   ","X    ","XXXXX"],
+};
+
+function letterPattern(ch) {
+  return PATTERNS[ch] || ["     ","     ","     ","     ","     ","     "];
+}
+
+function buildTargetsForWord(word) {
+  blockTargets = [];
+  const colsPerChar = 5;
+  const spacingCols = 1;
+  const totalCols = word.length * (colsPerChar + spacingCols) - spacingCols;
+  blockSize = Math.floor(Math.min(width / (totalCols + 8), height / 14));
+  if (blockSize < 10) blockSize = 10;
+  if (blockSize > 36) blockSize = 36;
+
+  const symbolW = blockSize * colsPerChar;
+  const totalWordWidth = word.length * symbolW + (word.length - 1) * blockSize;
+  const startX = (width - totalWordWidth) / 2;
+  const startY = (height - blockSize * 6) / 2;
+
+  for (let i = 0; i < word.length; i++) {
+    const patt = letterPattern(word[i]);
+    const letterX = startX + i * (symbolW + blockSize);
+    for (let r = 0; r < patt.length; r++) {
+      const row = patt[r];
+      for (let c = 0; c < row.length; c++) {
+        if (row[c] !== ' ') {
+          const tx = letterX + c * blockSize;
+          const ty = startY + r * blockSize;
+          const initially = Math.random() < PREFILL_RATIO;
+          blockTargets.push({
+            x: tx, y: ty,
+            size: blockSize * 0.92,
+            filled: initially,
+            anim: initially ? 1 : 0
+          });
+        }
+      }
+    }
+  }
+}
+
+function revealBlock(b) {
+  if (!b.filled) {
+    b.filled = true;
+    b.anim = 0.0;
+    updateCounters();
+  }
+}
+
+function revealAllBlocks() {
+  for (let b of blockTargets) {
+    if (!b.filled) {
+      b.filled = true;
+      b.anim = 0.0;
+    }
+  }
+  updateCounters();
+}
+
+function setup() {
+  createCanvas(windowWidth, windowHeight);
+  pixelDensity(1);
+  startNewWord();
+}
+
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
+  buildTargetsForWord(currentWord);
+  ball.x = constrain(ball.x, ball.r, width - ball.r);
+  ball.y = constrain(ball.y, ball.r, height - ball.r);
+}
+
+function draw() {
+  if (gameState === 'playing') {
+    const now = millis();
+    const dt = (now - lastTimeTick) / 1000;
+    lastTimeTick = now;
+    timeLeft -= dt;
+    updateTimerUI();
+
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      updateTimerUI();
+      gameState = 'revealed';
+      revealTimer = 90;
+      shakeAmount = 8;
+      round++;
+      revealAllBlocks();
+      wordRevealEl.textContent = 'Time\'s up! The word was: ' + currentWord;
+      wordRevealEl.classList.add('show');
+    }
+  }
+
+  if (gameState === 'revealed') {
+    revealTimer--;
+    shakeAmount *= 0.94;
+    if (revealTimer <= 0) {
+      startNewWord();
+    }
+  }
+
+  push();
+  if (shakeAmount > 0.5) {
+    translate(random(-shakeAmount, shakeAmount), random(-shakeAmount, shakeAmount));
+  }
+
+  background('#081026');
+
+  if (gameState === 'playing') {
+    if (keyIsDown(LEFT_ARROW) || keyIsDown(65))  ball.vx -= accel;
+    if (keyIsDown(RIGHT_ARROW) || keyIsDown(68)) ball.vx += accel;
+    if (keyIsDown(UP_ARROW) || keyIsDown(87))    ball.vy -= accel;
+    if (keyIsDown(DOWN_ARROW) || keyIsDown(83))  ball.vy += accel;
+  }
+
+  ball.x += ball.vx;
+  ball.y += ball.vy;
+  ball.vx *= friction;
+  ball.vy *= friction;
+
+  if (ball.x < ball.r) { ball.x = ball.r; ball.vx *= -0.4; }
+  if (ball.x > width - ball.r) { ball.x = width - ball.r; ball.vx *= -0.4; }
+  if (ball.y < ball.r) { ball.y = ball.r; ball.vy *= -0.4; }
+  if (ball.y > height - ball.r) { ball.y = height - ball.r; ball.vy *= -0.4; }
+
+  let speed = dist(0, 0, ball.vx, ball.vy);
+  if (speed > 0.5) {
+    trails.push({ x: ball.x, y: ball.y, a: 42 });
+  }
+  if (trails.length > MAX_TRAILS) trails.shift();
+
+  for (let b of blockTargets) {
+    if (b.filled) {
+      b.anim += 0.12;
+      if (b.anim > 1) b.anim = 1;
+      const s = b.anim;
+      push();
+      translate(b.x + b.size / 2, b.y + b.size / 2);
+      scale(s, s);
+      noStroke();
+      fill(122, 255, 165);
+      rectMode(CENTER);
+      rect(0, 0, b.size, b.size, Math.max(2, b.size * 0.12));
+      pop();
+    }
+  }
+
+  if (gameState === 'playing') {
+    for (let b of blockTargets) {
+      if (!b.filled) {
+        const cx = b.x + b.size / 2;
+        const cy = b.y + b.size / 2;
+        const d = dist(ball.x, ball.y, cx, cy);
+        if (d < ball.r + b.size * 0.9) {
+          revealBlock(b);
+        }
+      }
+    }
+
+    if (blockTargets.length > 0 && blockTargets.every(b => b.filled)) {
+      score++;
+      round++;
+      document.getElementById('scoreDisplay').textContent = score;
+      flashAlpha = 120;
+
+      if (score >= WIN_SCORE) {
+        gameState = 'won';
+        overlayTitle.textContent = '🎉 You Win!';
+        overlaySub.textContent = 'You completed ' + WIN_SCORE + ' words!';
+        overlay.classList.add('show');
+      } else {
+        wordRevealEl.textContent = '✓ ' + currentWord + '!';
+        wordRevealEl.classList.add('show');
+        gameState = 'revealed';
+        revealTimer = 50;
+      }
+    }
+  }
+
+  noFill();
+  strokeWeight(3);
+  for (let i = 0; i < trails.length; i++) {
+    const t = trails[i];
+    stroke(150, 180, 255, t.a);
+    ellipse(t.x, t.y, ball.r * 2.6);
+    t.a -= 1.8;
+  }
+  trails = trails.filter(t => t.a > 2);
+
+  noStroke();
+  for (let g = 3; g > 0; g--) {
+    fill(120, 180, 255, 8 * g);
+    ellipse(ball.x, ball.y, ball.r * 2 + g * 12);
+  }
+  fill(120, 180, 255);
+  ellipse(ball.x, ball.y, ball.r * 2);
+  fill(180, 220, 255, 180);
+  ellipse(ball.x - 4, ball.y - 4, ball.r * 0.7);
+
+  if (blockTargets.length > 0 && blockTargets.every(b => b.filled) && gameState !== 'won') {
+    noFill();
+    stroke(120, 250, 180, 40);
+    strokeWeight(18);
+    ellipse(width / 2, height / 2, min(width, height) * 0.6);
+  }
+
+  pop();
+
+  if (flashAlpha > 0) {
+    noStroke();
+    fill(120, 255, 170, flashAlpha);
+    rect(0, 0, width, height);
+    flashAlpha *= 0.88;
+    if (flashAlpha < 1) flashAlpha = 0;
+  }
+
+  if (gameState === 'playing' && timeLeft <= 5 && timeLeft > 0) {
+    const pulse = sin(frameCount * 0.15) * 0.5 + 0.5;
+    noStroke();
+    fill(255, 80, 60, pulse * 15);
+    rect(0, 0, width, height);
+  }
+}
+
+function keyPressed() {
+  if ([UP_ARROW, DOWN_ARROW, LEFT_ARROW, RIGHT_ARROW, 32].includes(keyCode)) {
+    return false;
+  }
+}
+</script>
+</body>
+</html>
